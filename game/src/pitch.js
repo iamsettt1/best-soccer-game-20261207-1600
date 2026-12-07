@@ -6,6 +6,20 @@ import {
   SIX_H, SIX_W, SPOT_DIST, STAND_BOT_H, STAND_TOP_H,
 } from './config.js';
 
+// Deterministic speckles: a hash of grid coordinates, so the grass texture
+// is identical in every frame and every run — never Math.random here.
+function hash2(i, j) {
+  const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// Original kampung shop names for the touchline boards — no real brands.
+const BOARD_TEXTS = [
+  'KOPI KUCING', 'WARUNG BOLA', 'SATE AYAM', 'ES TEH MANIS',
+  'TOKO SEPATU BOLA', 'NASI GORENG', 'BAKSO MAS BRO', 'JUS ALPUKAT',
+];
+const BOARD_COLOURS = ['#fff6e0', '#ffe3c2', '#e0f2ff', '#ffe0e8'];
+
 function drawSkyAndStands(ctx) {
   // The dusk sky lives in the stand bands themselves: a warm horizon glow
   // fading down into the dark stands, so the whole street glows at dusk.
@@ -15,6 +29,24 @@ function drawSkyAndStands(ctx) {
   dusk.addColorStop(1, PALETTE.standBack);
   ctx.fillStyle = dusk;
   ctx.fillRect(0, HUD_H, CANVAS_W, STAND_TOP_H);
+  // A low setting sun sinking behind the top stand, and a few early stars
+  // already out above it.
+  const sun = ctx.createRadialGradient(1050, HUD_H + 16, 2, 1050, HUD_H + 16, 42);
+  sun.addColorStop(0, 'rgba(255, 214, 130, 0.95)');
+  sun.addColorStop(0.35, 'rgba(255, 170, 90, 0.55)');
+  sun.addColorStop(1, 'rgba(255, 170, 90, 0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(1000, HUD_H - 30, 100, 100);
+  ctx.fillStyle = '#ffd682';
+  ctx.beginPath();
+  ctx.arc(1050, HUD_H + 16, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  for (const [sx, sy, sr] of [[180, HUD_H + 8, 1.6], [420, HUD_H + 5, 1.2], [700, HUD_H + 10, 1.5], [1180, HUD_H + 6, 1.3], [90, HUD_H + 12, 1.1]]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Bottom stand: dark, with a warm edge where the floodlights catch it.
   ctx.fillStyle = PALETTE.standBack;
   ctx.fillRect(0, PITCH_BOTTOM, CANVAS_W, STAND_BOT_H);
@@ -41,6 +73,22 @@ function drawSkyAndStands(ctx) {
       ctx.fill();
     }
   }
+  // String lights sagging across the bottom stand too.
+  for (const [x0, x1] of [[80, 600], [680, 1200]]) {
+    ctx.beginPath();
+    ctx.moveTo(x0, PITCH_BOTTOM + STAND_BOT_H - 8);
+    ctx.quadraticCurveTo((x0 + x1) / 2, PITCH_BOTTOM + STAND_BOT_H - 28, x1, PITCH_BOTTOM + STAND_BOT_H - 8);
+    ctx.stroke();
+    for (let i = 1; i < 9; i++) {
+      const t = i / 9;
+      const x = x0 + (x1 - x0) * t;
+      const y = PITCH_BOTTOM + STAND_BOT_H - 8 - Math.sin(t * Math.PI) * 18 + 4;
+      ctx.fillStyle = ['#ffd23e', '#7ec8ff', '#ff9f43'][(i + 1) % 3];
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   // Floodlight poles at the corners of the top stand, with their glow.
   for (const x of [70, 1210]) {
     const glow = ctx.createRadialGradient(x, HUD_H + 8, 4, x, HUD_H + 8, 70);
@@ -59,7 +107,45 @@ function drawSkyAndStands(ctx) {
   }
 }
 
-function drawPitchMarkings(ctx) {
+// Floodlight cones: soft shafts of light fanning from the corner lamps
+// down across the pitch, so the dusk court reads as floodlit.
+function drawFloodlightCones(ctx) {
+  for (const [lx, dir] of [[70, 1], [1210, -1]]) {
+    const grad = ctx.createLinearGradient(lx, HUD_H + 10, lx + dir * 320, PITCH.y + 260);
+    grad.addColorStop(0, 'rgba(255, 244, 200, 0.18)');
+    grad.addColorStop(1, 'rgba(255, 244, 200, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(lx, HUD_H + 10);
+    ctx.lineTo(lx + dir * 140, PITCH.y + 300);
+    ctx.lineTo(lx + dir * 480, PITCH.y + 300);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// Advertising boards along both touchlines, just inside the pitch edge:
+// original kampung shop names on alternating pastel boards.
+function drawBoards(ctx) {
+  const boardH = 13;
+  const panelW = 151;
+  ctx.font = 'bold 9px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const top of [true, false]) {
+    const y = top ? PITCH.y + 3 : PITCH_BOTTOM - 3 - boardH;
+    for (let i = 0; i < 8; i++) {
+      const x = PITCH.x + i * panelW;
+      ctx.fillStyle = BOARD_COLOURS[i % BOARD_COLOURS.length];
+      ctx.fillRect(x, y, panelW - 2, boardH);
+      ctx.fillStyle = i % 2 === 0 ? '#8a3b12' : '#1d4a7a';
+      ctx.fillText(BOARD_TEXTS[i], x + (panelW - 2) / 2, y + boardH / 2 + 0.5);
+    }
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawGrass(ctx) {
   // Mown stripes.
   ctx.fillStyle = PALETTE.pitchA;
   ctx.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
@@ -68,6 +154,22 @@ function drawPitchMarkings(ctx) {
   for (let i = 0; i < stripes; i += 2) {
     ctx.fillRect(PITCH.x + (PITCH.w / stripes) * i, PITCH.y, PITCH.w / stripes, PITCH.h);
   }
+  // Subtle grass texture: tiny darker and lighter speckles scattered over
+  // the stripes, deterministic so the frame never flickers between runs.
+  for (let i = 0; i < 46; i++) {
+    for (let j = 0; j < 20; j++) {
+      const u = hash2(i, j);
+      if (u < 0.45) continue;
+      const x = PITCH.x + (i + u) * (PITCH.w / 46);
+      const y = PITCH.y + (j + hash2(j, i)) * (PITCH.h / 20);
+      ctx.fillStyle = u < 0.72 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+}
+
+// The white lines, drawn after the boards so every marking stays crisp.
+function drawPitchLines(ctx) {
   // Touchlines and halfway line.
   ctx.strokeStyle = PALETTE.line;
   ctx.lineWidth = 3;
@@ -155,6 +257,9 @@ export function drawPitch(ctx) {
   ctx.fillStyle = '#14101f';
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   drawSkyAndStands(ctx);
-  drawPitchMarkings(ctx);
+  drawGrass(ctx);
+  drawBoards(ctx);
+  drawPitchLines(ctx);
+  drawFloodlightCones(ctx);
   drawGoals(ctx);
 }

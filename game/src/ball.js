@@ -74,7 +74,7 @@ export function stepBall(ball, dt) {
   }
   ball.spin += Math.hypot(ball.vx, ball.vy) * dt * 0.02;
   ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
-  if (ball.trail.length > 14) ball.trail.shift();
+  if (ball.trail.length > 18) ball.trail.shift(); // a longer trail so the ball reads at speed
 
   // Goal posts: two hard points at each end. A ball near one bounces off.
   const posts = [

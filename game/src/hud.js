@@ -106,9 +106,26 @@ export function drawHint(ctx, showHint) {
   ctx.fillText('WASD / arrows move · Shift sprint · Space pass · X shoot · Click to pass · R restart', CANVAS_W / 2, CANVAS_H - 17);
 }
 
-// Big centre banner: GOAL!, kickoff whistle, title.
+// Big centre banner: GOAL!, kickoff whistle, title. A dark panel with a
+// thick team-colour border and accent bar, so the moment reads at a glance.
 export function drawBanner(ctx, text, sub, colour) {
   ctx.save();
+  // Backing panel, centred on the banner text.
+  const panelW = 560;
+  const panelH = 200;
+  const px = CANVAS_W / 2 - panelW / 2;
+  const py = 240;
+  ctx.fillStyle = 'rgba(12,8,22,0.78)';
+  roundRect(ctx, px, py, panelW, panelH, 18);
+  ctx.fill();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 6;
+  roundRect(ctx, px, py, panelW, panelH, 18);
+  ctx.stroke();
+  // Team-colour accent bar along the top of the panel.
+  ctx.fillStyle = colour;
+  roundRect(ctx, px + 14, py + 12, panelW - 28, 8, 4);
+  ctx.fill();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,0.55)';
@@ -155,9 +172,21 @@ export function drawFullTime(ctx, match, players) {
   ctx.fillStyle = '#171226';
   roundRect(ctx, px, py, panelW, panelH, 16);
   ctx.fill();
+  // Thick gold border, a winner-colour accent bar across the top, and a
+  // thin inner frame in the winner's colour.
+  const winner = match.score.home === match.score.away
+    ? PALETTE.gold
+    : teamColour(match.score.home > match.score.away ? 'home' : 'away');
   ctx.strokeStyle = PALETTE.gold;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 6;
   roundRect(ctx, px, py, panelW, panelH, 16);
+  ctx.stroke();
+  ctx.fillStyle = winner;
+  roundRect(ctx, px + 16, py + 12, panelW - 32, 8, 4);
+  ctx.fill();
+  ctx.strokeStyle = winner;
+  ctx.lineWidth = 2;
+  roundRect(ctx, px + 8, py + 8, panelW - 16, panelH - 16, 12);
   ctx.stroke();
   ctx.save();
   ctx.textAlign = 'center';
